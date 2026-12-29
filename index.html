@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Travels Forever Atlas (2016–2026)</title>
+  <!-- Leaflet 1.9.4 CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #0284c7;
+      --europe: #60a5fa;
+      --asia: #f59e0b;
+      --oceania: #34d399;
+      --danger: #f87171;
+      --ok: #4ade80;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 12px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    /* Top Header & Controls */
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .btn, select, input[type="search"], input[type="text"], input[type="date"], input[type="number"], textarea {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 0.84rem;
+      line-height: 1.2;
+      outline: none;
+    }
+
+    select, input[type="search"] {
+      min-width: 132px;
+    }
+
+    .btn {
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn.active {
+      background: var(--accent-2);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn.primary {
+      background: var(--accent-2);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn.primary:hover {
+      background: var(--accent);
+      color: #06101d;
+    }
+
+    .btn.sm {
+      padding: 5px 9px;
+      font-size: 0.76rem;
+    }
+
+    /* Banners */
+    .banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .banner.visible {
+      display: flex;
+    }
+
+    .banner.warn {
+      border-color: #d97706;
+      background: rgba(217, 119, 6, 0.14);
+      color: #fde68a;
+    }
+
+    .banner.error {
+      border-color: var(--danger);
+      background: rgba(248, 113, 113, 0.15);
+      color: #fecaca;
+    }
+
+    .banner-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+      gap: 12px;
+      flex: 1;
+      min-height: 520px;
+    }
+
+    @media (max-width: 1024px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Map Panel */
+    .map-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 520px;
+    }
+
+    #map {
+      width: 100%;
+      height: 520px;
+      min-height: 520px;
+      flex: 1;
+      background: #0b1322;
+      z-index: 1;
+    }
+
+    .map-legend {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      z-index: 500;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: rgba(9, 13, 22, 0.88);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 0.78rem;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    /* Fallback Canvas Map when Leaflet CDN is blocked */
+    .fallback-map {
+      display: none;
+      width: 100%;
+      height: 520px;
+      min-height: 520px;
+      flex: 1;
+      position: relative;
+    }
+
+    .fallback-map.active {
+      display: block;
+    }
+
+    .fallback-map canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Side Panel: Stats & Travel Log */
+    .side-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 520px;
+    }
+
+    .side-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .side-header h2 {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .stat-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .stat-value {
+      margin-top: 4px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      flex: 1;
+      max-height: 460px;
+    }
+
+    .table-wrap.collapsed {
+      display: none;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+      vertical-align: top;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      z-index: 2;
+    }
+
+    tbody tr {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    tbody tr:hover, tbody tr.selected {
+      background: rgba(56, 189, 248, 0.13);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      margin-left: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .badge.Europe { color: var(--europe); }
+    .badge.Asia { color: var(--asia); }
+    .badge.Oceania { color: var(--oceania); }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.76);
+      backdrop-filter: blur(4px);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal h3 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header & Controls -->
+    <header class="topbar">
+      <div class="brand">
+        <h1>Travels Forever Atlas</h1>
+        <p>2016–2026 International Travel Log &bull; Europe, Asia &amp; Oceania</p>
+      </div>
+
+      <div class="controls">
+        <div class="segmented" role="group" aria-label="Base map layer">
+          <button type="button" id="btnLayerMap" class="btn sm active">Map</button>
+          <button type="button" id="btnLayerSatellite" class="btn sm">Satellite</button>
+          <button type="button" id="btnLayerOffline" class="btn sm">Offline Grid</button>
+        </div>
+
+        <select id="regionFilter" aria-label="Filter by region">
+          <option value="ALL">All Regions</option>
+          <option value="Europe">Europe</option>
+          <option value="Asia">Asia</option>
+          <option value="Oceania">Oceania</option>
+          <option value="COUNTRY:India">Country: India</option>
+          <option value="COUNTRY:United Kingdom">Country: United Kingdom</option>
+          <option value="COUNTRY:France">Country: France</option>
+          <option value="COUNTRY:New Zealand">Country: New Zealand</option>
+        </select>
+
+        <select id="countryFilter" aria-label="Filter by country">
+          <option value="ALL">All Countries</option>
+        </select>
+
+        <input id="searchInput" type="search" placeholder="Search city, country, date..." aria-label="Search entries" />
+
+        <button type="button" id="openAddModalBtn" class="btn primary">+ Add Entry</button>
+        <button type="button" id="exportJsonBtn" class="btn sm">Export JSON</button>
+        <button type="button" id="exportCsvBtn" class="btn sm">Export CSV</button>
+        <label for="importFileInput" class="btn sm" style="margin:0;">Import JSON/CSV</label>
+        <input id="importFileInput" type="file" accept=".json,.csv,application/json,text/csv" class="sr-only" />
+      </div>
+    </header>
+
+    <!-- Runtime Error / Tile Status Banner -->
+    <div id="errorBanner" class="banner error" role="alert">
+      <span id="errorBannerText"></span>
+      <div class="banner-actions">
+        <button type="button" id="dismissErrorBtn" class="btn sm">Dismiss</button>
+      </div>
+    </div>
+
+    <div id="tileBanner" class="banner warn" role="status">
+      <span id="tileBannerText"></span>
+      <div class="banner-actions">
+        <button type="button" id="retryTilesBtn" class="btn sm">Retry Tiles</button>
+        <button type="button" id="useOfflineBtn" class="btn sm">Offline Grid</button>
+        <button type="button" id="dismissTileBtn" class="btn sm">Dismiss</button>
+      </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <section class="map-card" aria-label="Interactive travel map">
+        <div id="map"></div>
+        <div id="fallbackMap" class="fallback-map" aria-label="Fallback canvas map">
+          <canvas id="fallbackCanvas"></canvas>
+        </div>
+        <div class="map-legend" aria-label="Region legend">
+          <span class="legend-item"><i class="dot" style="background:var(--europe)"></i>Europe</span>
+          <span class="legend-item"><i class="dot" style="background:var(--asia)"></i>Asia</span>
+          <span class="legend-item"><i class="dot" style="background:var(--oceania)"></i>Oceania</span>
+        </div>
+      </section>
+
+      <aside class="side-card" aria-label="Travel log and statistics">
+        <div class="side-header">
+          <h2>Travel Log &amp; Stats</h2>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="resetDefaultBtn" class="btn sm">Reset</button>
+            <button type="button" id="toggleTableBtn" class="btn sm">Hide</button>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Countries</div>
+            <div id="statCountries" class="stat-value">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Entries</div>
+            <div id="statEntries" class="stat-value">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Date Span</div>
+            <div id="statSpan" class="stat-value" style="font-size:0.84rem;">—</div>
+          </div>
+        </div>
+
+        <div id="tableWrap" class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>City</th>
+                <th>Country</th>
+                <th>Dates</th>
+              </tr>
+            </thead>
+            <tbody id="logTableBody"></tbody>
+          </table>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Add Entry Modal -->
+  <div id="addModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
+    <div class="modal">
+      <h3 id="addModalTitle">Add Travel Entry</h3>
+      <form id="addEntryForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="entryCity">City / Place</label>
+            <input id="entryCity" type="text" required placeholder="e.g., Kyoto" />
+          </div>
+          <div class="field">
+            <label for="entryCountry">Country</label>
+            <input id="entryCountry" type="text" required placeholder="e.g., Japan" />
+          </div>
+          <div class="field">
+            <label for="entryRegion">Region</label>
+            <select id="entryRegion" required>
+              <option value="Europe">Europe</option>
+              <option value="Asia">Asia</option>
+              <option value="Oceania">Oceania</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="entryStart">Start Date</label>
+            <input id="entryStart" type="date" required value="2025-05-01" />
+          </div>
+          <div class="field">
+            <label for="entryEnd">End Date</label>
+            <input id="entryEnd" type="date" required value="2025-05-05" />
+          </div>
+          <div class="field">
+            <label for="entryLat">Latitude</label>
+            <input id="entryLat" type="number" step="any" min="-90" max="90" required placeholder="35.0116" />
+          </div>
+          <div class="field full">
+            <label for="entryLng">Longitude</label>
+            <input id="entryLng" type="number" step="any" min="-180" max="180" required placeholder="135.7681" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="cancelModalBtn" class="btn">Cancel</button>
+          <button type="submit" class="btn primary">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Leaflet 1.9.4 JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'travels_forever_atlas_entries_v1';
+      const VALID_REGIONS = ['Europe', 'Asia', 'Oceania'];
+
+      // Pre-populated 2016-2026 travel entries (no photo counts, no separate transit bucket)
+      const DEFAULT_ENTRIES = [
+        { id: '1', city: 'Mumbai', country: 'India', region: 'Asia', startDate: '2016-03-18', endDate: '2016-03-25', lat: 19.076, lng: 72.8777 },
+        { id: '2', city: 'Jaipur', country: 'India', region: 'Asia', startDate: '2017-04-30', endDate: '2017-05-04', lat: 26.9124, lng: 75.7873 },
+        { id: '3', city: 'Bangkok', country: 'Thailand', region: 'Asia', startDate: '2018-08-10', endDate: '2018-08-16', lat: 13.7563, lng: 100.5018 },
+        { id: '4', city: 'Bali (Ubud)', country: 'Indonesia', region: 'Asia', startDate: '2019-06-12', endDate: '2019-06-20', lat: -8.5069, lng: 115.2625 },
+        { id: '5', city: 'London', country: 'United Kingdom', region: 'Europe', startDate: '2021-09-05', endDate: '2021-09-12', lat: 51.5072, lng: -0.1276 },
+        { id: '6', city: 'Amsterdam', country: 'Netherlands', region: 'Europe', startDate: '2022-05-14', endDate: '2022-05-19', lat: 52.3676, lng: 4.9041 },
+        { id: '7', city: 'Bucharest', country: 'Romania', region: 'Europe', startDate: '2023-07-02', endDate: '2023-07-07', lat: 44.4268, lng: 26.1025 },
+        { id: '8', city: 'Monte Carlo', country: 'Monaco', region: 'Europe', startDate: '2024-04-18', endDate: '2024-04-20', lat: 43.7384, lng: 7.4246 },
+        { id: '9', city: 'Auckland', country: 'New Zealand', region: 'Oceania', startDate: '2024-12-10', endDate: '2024-12-22', lat: -36.8485, lng: 174.7633 },
+        { id: '10', city: 'Queenstown', country: 'New Zealand', region: 'Oceania', startDate: '2024-12-23', endDate: '2024-12-30', lat: -45.0312, lng: 168.6626 },
+        { id: '11', city: 'Tokyo', country: 'Japan', region: 'Asia', startDate: '2025-10-04', endDate: '2025-10-14', lat: 35.6762, lng: 139.6503 },
+        { id: '12', city: 'Paris', country: 'France', region: 'Europe', startDate: '2026-03-31', endDate: '2026-04-08', lat: 48.8566, lng: 2.3522 },
+        { id: '13', city: 'Wellington', country: 'New Zealand', region: 'Oceania', startDate: '2026-12-15', endDate: '2026-12-27', lat: -41.2865, lng: 174.7762 }
+      ];
+
+      let entries = [];
+      let selectedId = null;
+      let activeMode = 'map'; // 'map' | 'satellite' | 'offline'
+      let map = null;
+      let streetLayer = null;
+      let satelliteLayer = null;
+      let offlineGridLayer = null;
+      let markersGroup = null;
+      let leafletAvailable = false;
+      let tileErrorCount = 0;
+
+      function showError(msg) {
+        const banner = document.getElementById('errorBanner');
+        const text = document.getElementById('errorBannerText');
+        if (banner && text) {
+          text.textContent = msg;
+          banner.classList.add('visible');
+        }
+      }
+
+      function hideError() {
+        const banner = document.getElementById('errorBanner');
+        if (banner) banner.classList.remove('visible');
+      }
+
+      function showTileBanner(msg) {
+        const banner = document.getElementById('tileBanner');
+        const text = document.getElementById('tileBannerText');
+        if (banner && text) {
+          text.textContent = msg;
+          banner.classList.add('visible');
+        }
+      }
+
+      function hideTileBanner() {
+        const banner = document.getElementById('tileBanner');
+        if (banner) banner.classList.remove('visible');
+      }
+
+      function regionColor(region) {
+        if (region === 'Europe') return '#60a5fa';
+        if (region === 'Oceania') return '#34d399';
+        return '#f59e0b';
+      }
+
+      function normalizeEntry(raw, index) {
+        const region = VALID_REGIONS.includes(raw.region) ? raw.region : 'Asia';
+        const startDate = String(raw.startDate || raw.date || '2020-01-01').slice(0, 10);
+        const endDate = String(raw.endDate || startDate).slice(0, 10);
+        const lat = Number(raw.lat);
+        const lng = Number(raw.lng);
+        return {
+          id: String(raw.id || `${Date.now()}-${index}`),
+          city: String(raw.city || 'Unknown City').trim(),
+          country: String(raw.country || 'Unknown Country').trim(),
+          region,
+          startDate,
+          endDate,
+          lat: Number.isFinite(lat) ? Math.max(-90, Math.min(90, lat)) : 0,
+          lng: Number.isFinite(lng) ? Math.max(-180, Math.min(180, lng)) : 0
+        };
+      }
+
+      function loadEntries() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              return parsed.map(normalizeEntry);
+            }
+          }
+        } catch (err) {
+          console.warn('localStorage read failed:', err);
+        }
+        return DEFAULT_ENTRIES.map(normalizeEntry);
+      }
+
+      function saveEntries() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+        } catch (err) {
+          console.warn('localStorage write failed:', err);
+        }
+      }
+
+      function getFilteredEntries() {
+        const regionVal = document.getElementById('regionFilter').value;
+        const countryVal = document.getElementById('countryFilter').value;
+        const query = document.getElementById('searchInput').value.trim().toLowerCase();
+
+        return entries.filter((item) => {
+          if (regionVal.startsWith('COUNTRY:')) {
+            const targetCountry = regionVal.slice('COUNTRY:'.length);
+            if (item.country !== targetCountry) return false;
+          } else if (regionVal !== 'ALL' && item.region !== regionVal) {
+            return false;
+          }
+
+          if (countryVal !== 'ALL' && item.country !== countryVal) {
+            return false;
+          }
+
+          if (query) {
+            const haystack = `${item.city} ${item.country} ${item.region} ${item.startDate} ${item.endDate}`.toLowerCase();
+            if (!haystack.includes(query)) return false;
+          }
+          return true;
+        });
+      }
+
+      function populateCountryFilter() {
+        const select = document.getElementById('countryFilter');
+        const current = select.value;
+        const countries = Array.from(new Set(entries.map((e) => e.country))).sort((a, b) => a.localeCompare(b));
+        select.innerHTML = '<option value="ALL">All Countries</option>';
+        countries.forEach((c) => {
+          const opt = document.createElement('option');
+          opt.value = c;
+          opt.textContent = c;
+          select.appendChild(opt);
+        });
+        if (countries.includes(current)) {
+          select.value = current;
+        }
+      }
+
+      function updateStats(filtered) {
+        const uniqueCountries = new Set(filtered.map((e) => e.country));
+        document.getElementById('statCountries').textContent = String(uniqueCountries.size);
+        document.getElementById('statEntries').textContent = String(filtered.length);
+
+        if (filtered.length === 0) {
+          document.getElementById('statSpan').textContent = '—';
+          return;
+        }
+        const starts = filtered.map((e) => e.startDate).sort();
+        const ends = filtered.map((e) => e.endDate).sort();
+        document.getElementById('statSpan').textContent = `${starts[0]} → ${ends[ends.length - 1]}`;
+      }
+
+      function renderTable(filtered) {
+        const tbody = document.getElementById('logTableBody');
+        tbody.innerHTML = '';
+
+        if (filtered.length === 0) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = '<td colspan="3" style="color:var(--muted);text-align:center;padding:18px;">No matching travel entries.</td>';
+          tbody.appendChild(tr);
+          return;
+        }
+
+        filtered.forEach((item) => {
+          const tr = document.createElement('tr');
+          if (item.id === selectedId) tr.classList.add('selected');
+
+          const dateLabel = item.startDate === item.endDate
+            ? item.startDate
+            : `${item.startDate} to ${item.endDate}`;
+
+          tr.innerHTML = `
+            <td><strong>${escapeHtml(item.city)}</strong></td>
+            <td>${escapeHtml(item.country)} <span class="badge ${escapeHtml(item.region)}">${escapeHtml(item.region)}</span></td>
+            <td style="white-space:nowrap;color:var(--muted);">${escapeHtml(dateLabel)}</td>
+          `;
+
+          tr.addEventListener('click', () => {
+            selectedId = item.id;
+            renderAll();
+            if (leafletAvailable && map) {
+              map.setView([item.lat, item.lng], Math.max(map.getZoom(), 5), { animate: true });
+            }
+          });
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderMarkers(filtered) {
+        if (!leafletAvailable || !map || !markersGroup) return;
+        markersGroup.clearLayers();
+
+        const bounds = [];
+        filtered.forEach((item) => {
+          const isSelected = item.id === selectedId;
+          const marker = L.circleMarker([item.lat, item.lng], {
+            radius: isSelected ? 9 : 6.5,
+            color: '#090d16',
+            weight: 1.5,
+            fillColor: regionColor(item.region),
+            fillOpacity: 0.95
+          });
+
+          const dateLabel = item.startDate === item.endDate
+            ? item.startDate
+            : `${item.startDate} to ${item.endDate}`;
+
+          marker.bindPopup(
+            `<strong>${escapeHtml(item.city)}</strong><br/>${escapeHtml(item.country)} (${escapeHtml(item.region)})<br/><span style="color:#64748b;">${escapeHtml(dateLabel)}</span>`
+          );
+
+          marker.on('click', () => {
+            selectedId = item.id;
+            renderTable(filtered);
+            renderMarkers(filtered);
+          });
+
+          marker.addTo(markersGroup);
+          bounds.push([item.lat, item.lng]);
+        });
+
+        if (bounds.length > 0 && !selectedId) {
+          map.fitBounds(bounds, { padding: [32, 32], maxZoom: 4 });
+        }
+      }
+
+      function renderFallbackCanvas(filtered) {
+        const canvas = document.getElementById('fallbackCanvas');
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(300, Math.floor(rect.width || 600));
+        const h = Math.max(300, Math.floor(rect.height || 520));
+        canvas.width = w;
+        canvas.height = h;
+
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#0b1322';
+        ctx.fillRect(0, 0, w, h);
+
+        // Graticule lines
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+        ctx.lineWidth = 1;
+        for (let lon = -180; lon <= 180; lon += 30) {
+          const x = ((lon + 180) / 360) * w;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+          ctx.stroke();
+        }
+        for (let lat = -60; lat <= 75; lat += 30) {
+          const y = ((90 - lat) / 180) * h;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+
+        filtered.forEach((item) => {
+          const x = ((item.lng + 180) / 360) * w;
+          const y = ((90 - item.lat) / 180) * h;
+          ctx.beginPath();
+          ctx.arc(x, y, item.id === selectedId ? 8 : 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = regionColor(item.region);
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#090d16';
+          ctx.stroke();
+
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '11px Inter, sans-serif';
+          ctx.fillText(item.city, x + 8, y + 4);
+        });
+      }
+
+      function syncLayerButtons() {
+        document.getElementById('btnLayerMap').classList.toggle('active', activeMode === 'map');
+        document.getElementById('btnLayerSatellite').classList.toggle('active', activeMode === 'satellite');
+        document.getElementById('btnLayerOffline').classList.toggle('active', activeMode === 'offline');
+      }
+
+      function setBaseLayer(mode) {
+        activeMode = mode;
+        syncLayerButtons();
+
+        const fallbackEl = document.getElementById('fallbackMap');
+        const mapEl = document.getElementById('map');
+
+        if (!leafletAvailable || !map) {
+          mapEl.style.display = 'none';
+          fallbackEl.classList.add('active');
+          renderFallbackCanvas(getFilteredEntries());
+          return;
+        }
+
+        mapEl.style.display = 'block';
+        fallbackEl.classList.remove('active');
+
+        [streetLayer, satelliteLayer, offlineGridLayer].forEach((layer) => {
+          if (layer && map.hasLayer(layer)) map.removeLayer(layer);
+        });
+
+        if (mode === 'satellite') {
+          satelliteLayer.addTo(map);
+        } else if (mode === 'offline') {
+          offlineGridLayer.addTo(map);
+        } else {
+          streetLayer.addTo(map);
+        }
+
+        setTimeout(() => {
+          if (map) map.invalidateSize();
+        }, 60);
+      }
+
+      function renderAll() {
+        const filtered = getFilteredEntries();
+        updateStats(filtered);
+        renderTable(filtered);
+        renderMarkers(filtered);
+        if (!leafletAvailable || activeMode === 'offline') {
+          renderFallbackCanvas(filtered);
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function exportJSON() {
+        downloadFile('travels-forever-atlas.json', JSON.stringify(entries, null, 2), 'application/json');
+      }
+
+      function exportCSV() {
+        const headers = ['id', 'city', 'country', 'region', 'startDate', 'endDate', 'lat', 'lng'];
+        const rows = entries.map((e) =>
+          headers.map((h) => `"${String(e[h]).replace(/"/g, '""')}"`).join(',')
+        );
+        downloadFile('travels-forever-atlas.csv', [headers.join(','), ...rows].join('\n'), 'text/csv');
+      }
+
+      function parseCSV(text) {
+        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        if (lines.length < 2) return [];
+        const headers = lines[0].split(',').map((h) => h.replace(/^"|"$/g, '').trim());
+        return lines.slice(1).map((line, idx) => {
+          const cols = line.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || [];
+          const obj = {};
+          headers.forEach((h, i) => {
+            obj[h] = (cols[i] || '').replace(/^"|"$/g, '').replace(/""/g, '"').trim();
+          });
+          return normalizeEntry(obj, idx);
+        });
+      }
+
+      function initLeaflet() {
+        if (typeof window.L === 'undefined') {
+          leafletAvailable = false;
+          showTileBanner('Leaflet CDN could not be loaded; using built-in interactive canvas fallback.');
+          setBaseLayer('offline');
+          return;
+        }
+
+        leafletAvailable = true;
+        map = L.map('map', { worldCopyJump: true, preferCanvas: true }).setView([25, 20], 2);
+
+        // Zero CartoDB / OSM URLs: Esri World Street Map default, Esri World Imagery satellite, procedural canvas fallback
+        streetLayer = L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+          { maxZoom: 19, attribution: 'Tiles &copy; Esri' }
+        );
+
+        satelliteLayer = L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          { maxZoom: 19, attribution: 'Tiles &copy; Esri' }
+        );
+
+        const OfflineGridLayer = L.GridLayer.extend({
+          createTile: function (coords) {
+            const tile = document.createElement('canvas');
+            const size = this.getTileSize();
+            tile.width = size.x;
+            tile.height = size.y;
+            const ctx = tile.getContext('2d');
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, size.x, size.y);
+
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(0.5, 0.5, size.x - 1, size.y - 1);
+
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.72)';
+            ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.fillText(`z${coords.z} (${coords.x}, ${coords.y})`, 8, 18);
+            return tile;
+          }
+        });
+
+        offlineGridLayer = new OfflineGridLayer({ attribution: 'Offline Grid' });
+        markersGroup = L.layerGroup().addTo(map);
+
+        const handleTileError = () => {
+          tileErrorCount += 1;
+          if (tileErrorCount >= 4 && activeMode !== 'offline') {
+            showTileBanner('Map tiles were blocked or unreachable; switched to Offline Grid.');
+            setBaseLayer('offline');
+          }
+        };
+
+        streetLayer.on('tileerror', handleTileError);
+        satelliteLayer.on('tileerror', handleTileError);
+        streetLayer.on('tileload', () => { tileErrorCount = 0; });
+        satelliteLayer.on('tileload', () => { tileErrorCount = 0; });
+
+        setBaseLayer('map');
+        setTimeout(() => map && map.invalidateSize(), 150);
+      }
+
+      function wireEvents() {
+        document.getElementById('btnLayerMap').addEventListener('click', () => {
+          tileErrorCount = 0;
+          hideTileBanner();
+          setBaseLayer('map');
+        });
+        document.getElementById('btnLayerSatellite').addEventListener('click', () => {
+          tileErrorCount = 0;
+          hideTileBanner();
+          setBaseLayer('satellite');
+        });
+        document.getElementById('btnLayerOffline').addEventListener('click', () => {
+          setBaseLayer('offline');
+        });
+
+        document.getElementById('retryTilesBtn').addEventListener('click', () => {
+          tileErrorCount = 0;
+          hideTileBanner();
+          setBaseLayer('map');
+        });
+        document.getElementById('useOfflineBtn').addEventListener('click', () => setBaseLayer('offline'));
+        document.getElementById('dismissTileBtn').addEventListener('click', hideTileBanner);
+        document.getElementById('dismissErrorBtn').addEventListener('click', hideError);
+
+        document.getElementById('regionFilter').addEventListener('change', () => {
+          selectedId = null;
+          renderAll();
+        });
+        document.getElementById('countryFilter').addEventListener('change', () => {
+          selectedId = null;
+          renderAll();
+        });
+        document.getElementById('searchInput').addEventListener('input', () => {
+          selectedId = null;
+          renderAll();
+        });
+
+        document.getElementById('toggleTableBtn').addEventListener('click', (e) => {
+          const wrap = document.getElementById('tableWrap');
+          const collapsed = wrap.classList.toggle('collapsed');
+          e.target.textContent = collapsed ? 'Show' : 'Hide';
+        });
+
+        document.getElementById('resetDefaultBtn').addEventListener('click', () => {
+          entries = DEFAULT_ENTRIES.map(normalizeEntry);
+          selectedId = null;
+          saveEntries();
+          populateCountryFilter();
+          renderAll();
+        });
+
+        document.getElementById('exportJsonBtn').addEventListener('click', exportJSON);
+        document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
+
+        document.getElementById('importFileInput').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const rawText = String(reader.result || '');
+              let imported = [];
+              if (file.name.toLowerCase().endsWith('.csv') || rawText.trim().startsWith('id,')) {
+                imported = parseCSV(rawText);
+              } else {
+                const parsed = JSON.parse(rawText);
+                if (!Array.isArray(parsed)) throw new Error('JSON must be an array of entries.');
+                imported = parsed.map(normalizeEntry);
+              }
+              if (imported.length === 0) throw new Error('No valid entries found in file.');
+              entries = imported;
+              selectedId = null;
+              saveEntries();
+              populateCountryFilter();
+              renderAll();
+              hideError();
+            } catch (err) {
+              showError(`Import failed: ${err.message}`);
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        // Modal controls
+        const modal = document.getElementById('addModal');
+        document.getElementById('openAddModalBtn').addEventListener('click', () => modal.classList.add('open'));
+        document.getElementById('cancelModalBtn').addEventListener('click', () => modal.classList.remove('open'));
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) modal.classList.remove('open');
+        });
+
+        document.getElementById('addEntryForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const newEntry = normalizeEntry({
+            id: String(Date.now()),
+            city: document.getElementById('entryCity').value,
+            country: document.getElementById('entryCountry').value,
+            region: document.getElementById('entryRegion').value,
+            startDate: document.getElementById('entryStart').value,
+            endDate: document.getElementById('entryEnd').value,
+            lat: document.getElementById('entryLat').value,
+            lng: document.getElementById('entryLng').value
+          }, entries.length);
+
+          entries.unshift(newEntry);
+          selectedId = newEntry.id;
+          saveEntries();
+          populateCountryFilter();
+          renderAll();
+          e.target.reset();
+          modal.classList.remove('open');
+        });
+
+        window.addEventListener('resize', () => {
+          if (leafletAvailable && map) map.invalidateSize();
+          if (!leafletAvailable || activeMode === 'offline') {
+            renderFallbackCanvas(getFilteredEntries());
+          }
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        try {
+          entries = loadEntries();
+          populateCountryFilter();
+          wireEvents();
+          initLeaflet();
+          renderAll();
+        } catch (err) {
+          showError(`Atlas initialization error: ${err && err.message ? err.message : String(err)}`);
+          document.getElementById('fallbackMap').classList.add('active');
+          document.getElementById('map').style.display = 'none';
+          renderFallbackCanvas(entries.length ? entries : DEFAULT_ENTRIES);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
