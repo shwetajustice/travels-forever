@@ -158,14 +158,14 @@
     <span class="muted" id="status-bar">Ready.</span>
   </div>
 
-  <dialog id="add-dialog">
+<dialog id="add-dialog">
     <form method="dialog" id="add-form">
       <strong>Add Travel Entry</strong>
       <input name="city" type="text" placeholder="City" required />
       <input name="country" type="text" placeholder="Country" required />
-      <input name="startDate" type="date" required />
-      <input name="lat" type="number" step="any" placeholder="Latitude" required />
-      <input name="lng" type="number" step="any" placeholder="Longitude" required />
+      <input name="startDate" type="date" placeholder="Date (optional)" />
+      <input name="lat" type="number" step="any" placeholder="Latitude (auto-looked up if blank)" />
+      <input name="lng" type="number" step="any" placeholder="Longitude (auto-looked up if blank)" />
       <div class="dialog-actions">
         <button type="button" id="cancel-add-btn">Cancel</button>
         <button type="submit" class="active">Save</button>
@@ -508,18 +508,52 @@ function canonicalCountry(raw) {
     const addDialog = document.getElementById('add-dialog');
     document.getElementById('add-btn').addEventListener('click', () => addDialog.showModal());
     document.getElementById('cancel-add-btn').addEventListener('click', () => addDialog.close());
-    document.getElementById('add-form').addEventListener('submit', (e) => {
+    async function geocodePlace(city, country) {
+      const q = encodeURIComponent([city, country].filter(Boolean).join(', '));
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`;
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error(`Geocoder HTTP ${res.status}`);
+      const data = await res.json();
+      if (!Array.isArray(data) || data.length === 0) return null;
+      const lat = Number(data[0].lat);
+      const lng = Number(data[0].lon);
+      return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+    }
+
+    document.getElementById('add-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const lat = Number(fd.get('lat'));
-      const lng = Number(fd.get('lng'));
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      const city = String(fd.get('city') || '').trim();
+      const country = String(fd.get('country') || '').trim();
+      const startDate = String(fd.get('startDate') || '').trim();
+
+      const rawLat = String(fd.get('lat') || '').trim();
+      const rawLng = String(fd.get('lng') || '').trim();
+      let lat = rawLat === '' ? NaN : Number(rawLat);
+      let lng = rawLng === '' ? NaN : Number(rawLng);
+
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        setStatus(`Looking up ${city}, ${country}...`);
+        try {
+          const coords = await geocodePlace(city, country);
+          if (!coords) {
+            setStatus(`Could not find coordinates for ${city}, ${country}.`);
+            return;
+          }
+          lat = coords.lat;
+          lng = coords.lng;
+        } catch (err) {
+          setStatus(`Geo lookup failed: ${err.message}`);
+          return;
+        }
+      }
+
       entries.unshift({
         id: `manual-${Date.now()}`,
-        city: String(fd.get('city')).trim(),
-        country: String(fd.get('country')).trim(),
-        startDate: String(fd.get('startDate')),
-        endDate: String(fd.get('startDate')),
+        city,
+        country,
+        startDate,
+        endDate: startDate,
         lat,
         lng
       });
@@ -527,7 +561,8 @@ function canonicalCountry(raw) {
       addDialog.close();
       e.target.reset();
       render(false);
-      setStatus('Added manual entry.');
+      map.setView([lat, lng], 8);
+      setStatus(`Added ${city}, ${country}.`);
     });
 
     const fileInput = document.getElementById('file-input');
