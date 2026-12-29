@@ -20,6 +20,8 @@
       --muted: #94a3b8;
       --accent: #38bdf8;
       --pin: #38bdf8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
     }
     * { box-sizing: border-box; }
     body {
@@ -46,13 +48,14 @@
     }
     .brand h1 { margin: 0; font-size: 16px; }
     .brand p { margin: 2px 0 0; font-size: 11px; color: var(--muted); }
+    .toolbar,
     .controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 6px;
-      margin-left: auto;
     }
+    .controls { margin-left: auto; }
     button, select, input[type="search"], input[type="text"], input[type="number"], input[type="date"] {
       background: var(--panel-2);
       color: var(--text);
@@ -62,7 +65,19 @@
       font-size: 12px;
     }
     button { cursor: pointer; }
+    button:hover:not(:disabled) { border-color: #4b6599; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.active { background: var(--accent); color: #06101c; border-color: var(--accent); font-weight: 600; }
+    .btn.btn-danger {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn.btn-danger:hover:not(:disabled) {
+      background: var(--danger-hover);
+      border-color: var(--danger-hover);
+    }
     .toggle-pill {
       display: inline-flex;
       align-items: center;
@@ -119,6 +134,16 @@
       <h1>Travels Forever Atlas</h1>
       <p>Unique Locations Map</p>
     </div>
+    <div class="toolbar">
+      <button id="clear-all-btn" type="button" class="btn btn-danger">Clear all entries</button>
+      <input id="search-input" type="search" placeholder="Search..." />
+      <button id="reset-filters-btn" type="button">Clear Filters</button>
+      <button id="add-btn" type="button">+ Add Entry</button>
+      <button id="export-json-btn" type="button">Export JSON</button>
+      <button id="export-csv-btn" type="button">Export CSV</button>
+      <button id="import-btn" type="button">Import JSON/CSV</button>
+      <input id="file-input" type="file" accept=".csv,.json,text/csv,application/json" hidden />
+    </div>
     <div class="controls">
       <button id="layer-map" class="active" type="button">Map</button>
       <button id="layer-sat" type="button">Satellite</button>
@@ -137,13 +162,6 @@
         <input id="hide-waters" type="checkbox" checked />
         <span>Hide waters</span>
       </label>
-      <input id="search-input" type="search" placeholder="Search..." />
-      <button id="reset-filters-btn" type="button">Clear Filters</button>
-      <button id="add-btn" type="button">+ Add Entry</button>
-      <button id="export-json-btn" type="button">Export JSON</button>
-      <button id="export-csv-btn" type="button">Export CSV</button>
-      <button id="import-btn" type="button">Import JSON/CSV</button>
-      <input id="file-input" type="file" accept=".csv,.json,text/csv,application/json" hidden />
     </div>
   </header>
 
@@ -158,7 +176,7 @@
     <span class="muted" id="status-bar">Ready.</span>
   </div>
 
-<dialog id="add-dialog">
+  <dialog id="add-dialog">
     <form method="dialog" id="add-form">
       <strong>Add Travel Entry</strong>
       <input name="city" type="text" placeholder="City" required />
@@ -175,38 +193,43 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
-    const COUNTRY_ALIASES = {
-  'uk': 'United Kingdom',
-  'u.k.': 'United Kingdom',
-  'great britain': 'United Kingdom',
-  'england': 'United Kingdom',
-  'scotland': 'United Kingdom',
-  'wales': 'United Kingdom',
-  'usa': 'United States',
-  'u.s.a.': 'United States',
-  'united states of america': 'United States'
-};
-
-const KNOWN_COUNTRIES = new Set([
-  'Australia', 'Austria', 'Belgium', 'Bhutan', 'Brazil', 'Cambodia', 'Canada',
-  'China', 'Croatia', 'Czechia', 'Denmark', 'Egypt', 'Finland', 'France',
-  'Germany', 'Greece', 'Hungary', 'Iceland', 'India', 'Indonesia', 'Ireland',
-  'Italy', 'Japan', 'Laos', 'Malaysia', 'Maldives', 'Monaco', 'Myanmar',
-  'Nepal', 'Netherlands', 'New Zealand', 'Norway', 'Philippines', 'Poland',
-  'Portugal', 'Romania', 'Singapore', 'South Korea', 'Spain', 'Sri Lanka',
-  'Sweden', 'Switzerland', 'Taiwan', 'Thailand', 'Turkey', 'United Arab Emirates',
-  'United Kingdom', 'United States', 'Vietnam'
-]);
-
-function canonicalCountry(raw) {
-  const cleaned = String(raw || '').trim();
-  if (!cleaned) return '';
-  const mapped = COUNTRY_ALIASES[cleaned.toLowerCase()] || cleaned;
-  return KNOWN_COUNTRIES.has(mapped) ? mapped : null;
-}
     const STORAGE_KEY = 'travels_forever_atlas_entries_v1';
     const PIN_COLOR = '#38bdf8';
     const WATER_WORDS = /\b(river|sea|ocean|channel|canal|lake|bay|harbor|harbour|strait|reservoir|pond|kayal|gracht|ij|amstel|thames|seine|rhine)\b/i;
+
+    const COUNTRY_ALIASES = {
+      'uk': 'United Kingdom',
+      'u.k.': 'United Kingdom',
+      'great britain': 'United Kingdom',
+      'england': 'United Kingdom',
+      'scotland': 'United Kingdom',
+      'wales': 'United Kingdom',
+      'usa': 'United States',
+      'u.s.a.': 'United States',
+      'united states of america': 'United States'
+    };
+
+    const KNOWN_COUNTRIES = new Set([
+      'Australia', 'Austria', 'Belgium', 'Bhutan', 'Brazil', 'Cambodia', 'Canada',
+      'China', 'Croatia', 'Czechia', 'Denmark', 'Egypt', 'Finland', 'France',
+      'Germany', 'Greece', 'Hungary', 'Iceland', 'India', 'Indonesia', 'Ireland',
+      'Italy', 'Japan', 'Laos', 'Malaysia', 'Maldives', 'Monaco', 'Myanmar',
+      'Nepal', 'Netherlands', 'New Zealand', 'Norway', 'Philippines', 'Poland',
+      'Portugal', 'Romania', 'Singapore', 'South Korea', 'Spain', 'Sri Lanka',
+      'Sweden', 'Switzerland', 'Taiwan', 'Thailand', 'Turkey', 'United Arab Emirates',
+      'United Kingdom', 'United States', 'Vietnam'
+    ]);
+
+    function canonicalCountry(raw) {
+      const cleaned = String(raw || '').trim();
+      if (!cleaned) return '';
+      const mapped = COUNTRY_ALIASES[cleaned.toLowerCase()] || cleaned;
+      return KNOWN_COUNTRIES.has(mapped) ? mapped : mapped;
+    }
+
+    function entryDate(e) {
+      return e.startDate || e.firstSeen || e.lastSeen || '';
+    }
 
     const map = L.map('map', { worldCopyJump: true }).setView([20, 10], 2);
     const baseLayer = L.tileLayer(
@@ -316,7 +339,7 @@ function canonicalCountry(raw) {
         return -1;
       };
 
-      const iDate = idx(['date', 'startdate', 'start_date']);
+      const iDate = idx(['date', 'startdate', 'start_date', 'firstseen']);
       const iMonth = idx(['month']);
       const iYear = idx(['year']);
       const iLat = idx(['latitude', 'lat']);
@@ -373,12 +396,12 @@ function canonicalCountry(raw) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
     }
 
-    function getYear(e) { return (e.startDate || '').slice(0, 4); }
-    function getMonth(e) { return (e.startDate || '').slice(5, 7); }
+    function getYear(e) { return entryDate(e).slice(0, 4); }
+    function getMonth(e) { return entryDate(e).slice(5, 7); }
 
     function populateFilters() {
       const hideWaters = document.getElementById('hide-waters').checked;
-      const basePool = hideWaters ? entries.filter(e => !isWaterLabel(e.country)) : entries;
+      const basePool = hideWaters ? entries.filter(e => !isWaterLabel(e.country) && !isWaterLabel(e.city)) : entries;
 
       const yearSel = document.getElementById('year-filter');
       const countrySel = document.getElementById('country-filter');
@@ -389,8 +412,10 @@ function canonicalCountry(raw) {
       const curCity = citySel.value;
 
       const years = [...new Set(basePool.map(getYear).filter(Boolean))].sort().reverse();
-      const countries = [...new Set(entries.map(e => canonicalCountry(e.country)).filter(Boolean))].sort();
-      const cityPool = curCountry ? basePool.filter(e => e.country === curCountry) : basePool;
+      const countries = [...new Set(basePool.map(e => canonicalCountry(e.country)).filter(c => c && c !== 'Unknown Country'))].sort();
+      const cityPool = curCountry
+        ? basePool.filter(e => canonicalCountry(e.country) === curCountry)
+        : basePool;
       const cities = [...new Set(cityPool.map(e => e.city).filter(Boolean))].sort();
 
       yearSel.innerHTML = '<option value="">All Years</option>' + years.map(y => `<option value="${y}">${y}</option>`).join('');
@@ -405,21 +430,26 @@ function canonicalCountry(raw) {
     function deduplicateLocations(rows) {
       const mapByKey = new Map();
       for (const e of rows) {
-        if (!Number.isFinite(e.lat) || !Number.isFinite(e.lng)) continue;
-        const key = `${e.city.trim().toLowerCase()}|${e.country.trim().toLowerCase()}`;
+        const lat = Number(e.lat);
+        const lng = Number(e.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        const country = canonicalCountry(e.country) || 'Unknown Country';
+        const city = e.city || 'Unknown City';
+        const key = `${city.trim().toLowerCase()}|${country.trim().toLowerCase()}`;
+        const d = entryDate(e);
         const existing = mapByKey.get(key);
         if (!existing) {
           mapByKey.set(key, {
-            city: e.city,
-            country: e.country,
-            lat: e.lat,
-            lng: e.lng,
-            minDate: e.startDate || '',
-            maxDate: e.startDate || ''
+            city,
+            country,
+            lat,
+            lng,
+            minDate: d,
+            maxDate: e.lastSeen || e.endDate || d
           });
-        } else if (e.startDate) {
-          if (!existing.minDate || e.startDate < existing.minDate) existing.minDate = e.startDate;
-          if (!existing.maxDate || e.startDate > existing.maxDate) existing.maxDate = e.startDate;
+        } else if (d) {
+          if (!existing.minDate || d < existing.minDate) existing.minDate = d;
+          if (!existing.maxDate || d > existing.maxDate) existing.maxDate = d;
         }
       }
       return [...mapByKey.values()].sort((a, b) => a.city.localeCompare(b.city));
@@ -427,6 +457,9 @@ function canonicalCountry(raw) {
 
     function render(shouldFitBounds = false) {
       populateFilters();
+
+      const clearBtn = document.getElementById('clear-all-btn');
+      clearBtn.disabled = entries.length === 0;
 
       const hideWaters = document.getElementById('hide-waters').checked;
       const year = document.getElementById('year-filter').value;
@@ -436,21 +469,23 @@ function canonicalCountry(raw) {
       const q = document.getElementById('search-input').value.trim().toLowerCase();
 
       const filtered = entries.filter(e => {
-        if (hideWaters && isWaterLabel(e.country)) return false;
+        if (hideWaters && (isWaterLabel(e.country) || isWaterLabel(e.city))) return false;
         if (year && getYear(e) !== year) return false;
         if (month && getMonth(e) !== month) return false;
-        if (country && e.country !== country) return false;
+        if (country && canonicalCountry(e.country) !== country) return false;
         if (city && e.city !== city) return false;
         if (q) {
-          const hay = `${e.city} ${e.country} ${e.startDate}`.toLowerCase();
+          const hay = `${e.city || ''} ${e.country || ''} ${entryDate(e)}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       });
 
       const uniqueLocations = deduplicateLocations(filtered);
-      const uniqueCountries = new Set(uniqueLocations.map(l => l.country));
-      const allDates = filtered.map(e => e.startDate).filter(Boolean).sort();
+      const uniqueCountries = new Set(
+        uniqueLocations.map(l => l.country).filter(c => c && c !== 'Unknown Country')
+      );
+      const allDates = filtered.flatMap(e => [e.startDate, e.firstSeen, e.lastSeen, e.endDate]).filter(Boolean).sort();
 
       document.getElementById('stat-locations').textContent = String(uniqueLocations.length);
       document.getElementById('stat-countries').textContent = String(uniqueCountries.size);
@@ -487,6 +522,26 @@ function canonicalCountry(raw) {
       document.getElementById('status-bar').textContent = msg;
     }
 
+    // Clear all entries (first button in toolbar)
+    document.getElementById('clear-all-btn').addEventListener('click', () => {
+      const count = entries.length;
+      if (count === 0) return;
+
+      const confirmed = window.confirm(
+        `Clear all ${count} entries? Click Cancel to export JSON/CSV first.`
+      );
+      if (!confirmed) return;
+
+      entries = [];
+      localStorage.removeItem(STORAGE_KEY);
+      for (const id of ['year-filter', 'month-filter', 'country-filter', 'city-filter']) {
+        document.getElementById(id).value = '';
+      }
+      document.getElementById('search-input').value = '';
+      render(false);
+      setStatus('All entries cleared.');
+    });
+
     document.getElementById('layer-map').addEventListener('click', () => setLayer('map'));
     document.getElementById('layer-sat').addEventListener('click', () => setLayer('sat'));
     document.getElementById('layer-grid').addEventListener('click', () => setLayer('grid'));
@@ -508,6 +563,7 @@ function canonicalCountry(raw) {
     const addDialog = document.getElementById('add-dialog');
     document.getElementById('add-btn').addEventListener('click', () => addDialog.showModal());
     document.getElementById('cancel-add-btn').addEventListener('click', () => addDialog.close());
+
     async function geocodePlace(city, country) {
       const q = encodeURIComponent([city, country].filter(Boolean).join(', '));
       const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`;
@@ -524,7 +580,7 @@ function canonicalCountry(raw) {
       e.preventDefault();
       const fd = new FormData(e.target);
       const city = String(fd.get('city') || '').trim();
-      const country = String(fd.get('country') || '').trim();
+      const country = canonicalCountry(String(fd.get('country') || '').trim());
       const startDate = String(fd.get('startDate') || '').trim();
 
       const rawLat = String(fd.get('lat') || '').trim();
@@ -596,8 +652,9 @@ function canonicalCountry(raw) {
     document.getElementById('export-csv-btn').addEventListener('click', () => {
       const header = 'Date,Month,Year,latitude,longitude,City,Country';
       const lines = entries.map(e => {
-        const [y = '', m = ''] = (e.startDate || '').split('-');
-        return [e.startDate, m, y, e.lat, e.lng, e.city, e.country]
+        const d = entryDate(e);
+        const [y = '', m = ''] = d.split('-');
+        return [d, m, y, e.lat, e.lng, e.city, e.country]
           .map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
       });
       downloadFile('travels-forever.csv', [header, ...lines].join('\n'), 'text/csv');
