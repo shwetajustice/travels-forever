@@ -175,6 +175,35 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
+    const COUNTRY_ALIASES = {
+  'uk': 'United Kingdom',
+  'u.k.': 'United Kingdom',
+  'great britain': 'United Kingdom',
+  'england': 'United Kingdom',
+  'scotland': 'United Kingdom',
+  'wales': 'United Kingdom',
+  'usa': 'United States',
+  'u.s.a.': 'United States',
+  'united states of america': 'United States'
+};
+
+const KNOWN_COUNTRIES = new Set([
+  'Australia', 'Austria', 'Belgium', 'Bhutan', 'Brazil', 'Cambodia', 'Canada',
+  'China', 'Croatia', 'Czechia', 'Denmark', 'Egypt', 'Finland', 'France',
+  'Germany', 'Greece', 'Hungary', 'Iceland', 'India', 'Indonesia', 'Ireland',
+  'Italy', 'Japan', 'Laos', 'Malaysia', 'Maldives', 'Monaco', 'Myanmar',
+  'Nepal', 'Netherlands', 'New Zealand', 'Norway', 'Philippines', 'Poland',
+  'Portugal', 'Romania', 'Singapore', 'South Korea', 'Spain', 'Sri Lanka',
+  'Sweden', 'Switzerland', 'Taiwan', 'Thailand', 'Turkey', 'United Arab Emirates',
+  'United Kingdom', 'United States', 'Vietnam'
+]);
+
+function canonicalCountry(raw) {
+  const cleaned = String(raw || '').trim();
+  if (!cleaned) return '';
+  const mapped = COUNTRY_ALIASES[cleaned.toLowerCase()] || cleaned;
+  return KNOWN_COUNTRIES.has(mapped) ? mapped : null;
+}
     const STORAGE_KEY = 'travels_forever_atlas_entries_v1';
     const PIN_COLOR = '#38bdf8';
     const WATER_WORDS = /\b(river|sea|ocean|channel|canal|lake|bay|harbor|harbour|strait|reservoir|pond|kayal|gracht|ij|amstel|thames|seine|rhine)\b/i;
@@ -360,7 +389,7 @@
       const curCity = citySel.value;
 
       const years = [...new Set(basePool.map(getYear).filter(Boolean))].sort().reverse();
-      const countries = [...new Set(basePool.map(e => e.country).filter(Boolean))].sort();
+      const countries = [...new Set(entries.map(e => canonicalCountry(e.country)).filter(Boolean))].sort();
       const cityPool = curCountry ? basePool.filter(e => e.country === curCountry) : basePool;
       const cities = [...new Set(cityPool.map(e => e.city).filter(Boolean))].sort();
 
