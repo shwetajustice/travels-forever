@@ -18,10 +18,7 @@
       --text: #e6ecf8;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --asia: #f59e0b;
-      --europe: #3b82f6;
-      --oceania: #10b981;
-      --other: #a855f7;
+      --pin: #38bdf8;
     }
     * { box-sizing: border-box; }
     body {
@@ -37,7 +34,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       padding: 10px 14px;
       background: var(--panel);
       border-bottom: 1px solid var(--border);
@@ -48,7 +45,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       margin-left: auto;
     }
     button, select, input[type="search"], input[type="text"], input[type="number"], input[type="date"] {
@@ -56,7 +53,7 @@
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 6px 10px;
+      padding: 6px 9px;
       font-size: 12px;
     }
     button { cursor: pointer; }
@@ -97,7 +94,7 @@
       padding: 8px;
     }
     .stat .label { font-size: 10px; color: var(--muted); text-transform: uppercase; }
-    .stat .val { font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .stat .val { font-size: 13px; font-weight: 700; margin-top: 2px; }
     .status-bar {
       padding: 6px 12px;
       font-size: 11px;
@@ -114,29 +111,6 @@
       white-space: nowrap;
     }
     th { position: sticky; top: 0; background: var(--panel-2); color: var(--muted); font-size: 10px; text-transform: uppercase; }
-    .badge {
-      display: inline-block;
-      padding: 1px 6px;
-      border-radius: 999px;
-      font-size: 10px;
-      margin-left: 4px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-    }
-    .legend {
-      position: fixed;
-      left: 14px;
-      bottom: 14px;
-      z-index: 500;
-      display: flex;
-      gap: 10px;
-      background: rgba(17, 24, 44, 0.92);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 11px;
-    }
-    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
     dialog {
       background: var(--panel);
       color: var(--text);
@@ -157,15 +131,23 @@
   <header>
     <div class="brand">
       <h1>Travels Forever Atlas</h1>
-      <p>International Travel Log — Local &amp; GitHub Pages</p>
+      <p>Unique Locations Atlas</p>
     </div>
     <div class="controls">
       <button id="layer-map" class="active" type="button">Map</button>
       <button id="layer-sat" type="button">Satellite</button>
       <button id="layer-grid" type="button">Offline Grid</button>
-      <select id="region-filter"><option value="">All Regions</option></select>
+      <select id="year-filter"><option value="">All Years</option></select>
+      <select id="month-filter">
+        <option value="">All Months</option>
+        <option value="01">Jan</option><option value="02">Feb</option><option value="03">Mar</option>
+        <option value="04">Apr</option><option value="05">May</option><option value="06">Jun</option>
+        <option value="07">Jul</option><option value="08">Aug</option><option value="09">Sep</option>
+        <option value="10">Oct</option><option value="11">Nov</option><option value="12">Dec</option>
+      </select>
       <select id="country-filter"><option value="">All Countries</option></select>
-      <input id="search-input" type="search" placeholder="Search city, country, date" />
+      <select id="city-filter"><option value="">All Cities</option></select>
+      <input id="search-input" type="search" placeholder="Search..." />
       <button id="add-btn" type="button">+ Add Entry</button>
       <button id="export-json-btn" type="button">Export JSON</button>
       <button id="export-csv-btn" type="button">Export CSV</button>
@@ -178,7 +160,7 @@
     <div id="map"></div>
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
-        <strong>Travel Log &amp; Stats</strong>
+        <strong>Unique Locations</strong>
         <div>
           <button id="reset-btn" type="button">Reset</button>
           <button id="toggle-sidebar-btn" type="button">Hide</button>
@@ -186,14 +168,14 @@
       </div>
       <div class="stats">
         <div class="stat"><div class="label">Countries</div><div class="val" id="stat-countries">0</div></div>
-        <div class="stat"><div class="label">Entries</div><div class="val" id="stat-entries">0</div></div>
+        <div class="stat"><div class="label">Locations</div><div class="val" id="stat-locations">0</div></div>
         <div class="stat"><div class="label">Date Span</div><div class="val" id="stat-dates">—</div></div>
       </div>
       <div class="status-bar" id="status-bar">Ready.</div>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>City</th><th>Country</th><th>Dates</th></tr>
+            <tr><th>City</th><th>Country</th><th>Date Span</th></tr>
           </thead>
           <tbody id="log-tbody"></tbody>
         </table>
@@ -201,19 +183,11 @@
     </aside>
   </main>
 
-  <div class="legend">
-    <span><i class="dot" style="background:var(--europe)"></i>Europe</span>
-    <span><i class="dot" style="background:var(--asia)"></i>Asia</span>
-    <span><i class="dot" style="background:var(--oceania)"></i>Oceania</span>
-    <span><i class="dot" style="background:var(--other)"></i>Other</span>
-  </div>
-
   <dialog id="add-dialog">
     <form method="dialog" id="add-form">
       <strong>Add Travel Entry</strong>
       <input name="city" type="text" placeholder="City" required />
       <input name="country" type="text" placeholder="Country" required />
-      <input name="region" type="text" placeholder="Region (e.g. Europe, Asia, Oceania)" value="Europe" />
       <input name="startDate" type="date" required />
       <input name="lat" type="number" step="any" placeholder="Latitude" required />
       <input name="lng" type="number" step="any" placeholder="Longitude" required />
@@ -227,26 +201,12 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
     const STORAGE_KEY = 'travels_forever_atlas_entries_v1';
-
-    const COUNTRY_TO_REGION = {
-      'india': 'Asia', 'japan': 'Asia', 'thailand': 'Asia', 'malaysia': 'Asia',
-      'indonesia': 'Asia', 'vietnam': 'Asia', 'sri lanka': 'Asia', 'bhutan': 'Asia',
-      'singapore': 'Asia', 'china': 'Asia', 'united kingdom': 'Europe', 'uk': 'Europe',
-      'france': 'Europe', 'germany': 'Europe', 'netherlands': 'Europe', 'romania': 'Europe',
-      'monaco': 'Europe', 'italy': 'Europe', 'spain': 'Europe', 'ireland': 'Europe',
-      'new zealand': 'Oceania', 'australia': 'Oceania'
-    };
-
-    const REGION_COLORS = {
-      Europe: '#3b82f6',
-      Asia: '#f59e0b',
-      Oceania: '#10b981',
-      Other: '#a855f7'
-    };
+    const PIN_COLOR = '#38bdf8';
 
     const map = L.map('map', { worldCopyJump: true }).setView([20, 10], 2);
-    const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
+    const baseLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      subdomains: 'abcd',
       maxZoom: 19
     });
     const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
@@ -265,7 +225,7 @@
       }
     });
 
-    let activeLayer = osmLayer;
+    let activeLayer = baseLayer;
     activeLayer.addTo(map);
     const markersLayer = L.layerGroup().addTo(map);
 
@@ -279,7 +239,7 @@
         activeLayer = gridLayer;
         document.getElementById('layer-grid').classList.add('active');
       } else {
-        activeLayer = osmLayer;
+        activeLayer = baseLayer;
         document.getElementById('layer-map').classList.add('active');
       }
       activeLayer.addTo(map);
@@ -287,13 +247,6 @@
 
     function normalizeHeader(h) {
       return String(h || '').replace(/^\uFEFF/, '').trim().toLowerCase();
-    }
-
-    function inferRegion(country, explicitRegion) {
-      const reg = String(explicitRegion || '').trim();
-      if (reg) return reg;
-      const key = String(country || '').trim().toLowerCase();
-      return COUNTRY_TO_REGION[key] || 'Other';
     }
 
     function normalizeDate(val, year, month) {
@@ -318,14 +271,9 @@
         const ch = text[i];
         const next = text[i + 1];
         if (inQuotes) {
-          if (ch === '"' && next === '"') {
-            field += '"';
-            i++;
-          } else if (ch === '"') {
-            inQuotes = false;
-          } else {
-            field += ch;
-          }
+          if (ch === '"' && next === '"') { field += '"'; i++; }
+          else if (ch === '"') { inQuotes = false; }
+          else { field += ch; }
         } else if (ch === '"') {
           inQuotes = true;
         } else if (ch === ',') {
@@ -367,11 +315,9 @@
       const iLng = idx(['longitude', 'lng', 'lon']);
       const iCity = idx(['city']);
       const iCountry = idx(['country']);
-      const iRegion = idx(['region']);
 
       const entries = [];
       let skipped = 0;
-      const sampleErrors = [];
 
       for (let r = 1; r < matrix.length; r++) {
         const cols = matrix[r];
@@ -380,7 +326,6 @@
 
         if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
           skipped++;
-          if (sampleErrors.length < 5) sampleErrors.push({ row: r + 1, reason: 'invalid lat/lng', cols });
           continue;
         }
 
@@ -391,21 +336,17 @@
           iYear !== -1 ? cols[iYear] : '',
           iMonth !== -1 ? cols[iMonth] : ''
         );
-        const region = inferRegion(country, iRegion !== -1 ? cols[iRegion] : '');
 
         entries.push({
           id: `csv-${r}-${startDate || 'nodate'}`,
           city,
           country,
-          region,
           startDate,
           endDate: startDate,
           lat,
           lng
         });
       }
-
-      if (sampleErrors.length) console.warn('Skipped CSV rows (sample):', sampleErrors);
       return { entries, skipped };
     }
 
@@ -424,73 +365,117 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
     }
 
+    function getYear(e) {
+      return (e.startDate || '').slice(0, 4);
+    }
+
+    function getMonth(e) {
+      return (e.startDate || '').slice(5, 7);
+    }
+
     function populateFilters() {
-      const regionSel = document.getElementById('region-filter');
+      const yearSel = document.getElementById('year-filter');
       const countrySel = document.getElementById('country-filter');
-      const curRegion = regionSel.value;
+      const citySel = document.getElementById('city-filter');
+
+      const curYear = yearSel.value;
       const curCountry = countrySel.value;
+      const curCity = citySel.value;
 
-      const regions = [...new Set(entries.map(e => e.region || 'Other'))].sort();
-      const countries = [...new Set(entries.map(e => e.country || 'Unknown Country'))].sort();
+      const years = [...new Set(entries.map(getYear).filter(Boolean))].sort().reverse();
+      const countries = [...new Set(entries.map(e => e.country).filter(Boolean))].sort();
+      const cityPool = curCountry ? entries.filter(e => e.country === curCountry) : entries;
+      const cities = [...new Set(cityPool.map(e => e.city).filter(Boolean))].sort();
 
-      regionSel.innerHTML = '<option value="">All Regions</option>' + regions.map(r => `<option>${r}</option>`).join('');
-      countrySel.innerHTML = '<option value="">All Countries</option>' + countries.map(c => `<option>${c}</option>`).join('');
+      yearSel.innerHTML = '<option value="">All Years</option>' + years.map(y => `<option value="${y}">${y}</option>`).join('');
+      countrySel.innerHTML = '<option value="">All Countries</option>' + countries.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      citySel.innerHTML = '<option value="">All Cities</option>' + cities.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
 
-      if (regions.includes(curRegion)) regionSel.value = curRegion;
+      if (years.includes(curYear)) yearSel.value = curYear;
       if (countries.includes(curCountry)) countrySel.value = curCountry;
+      if (cities.includes(curCity)) citySel.value = curCity;
+    }
+
+    function deduplicateLocations(rows) {
+      const mapByKey = new Map();
+      for (const e of rows) {
+        if (!Number.isFinite(e.lat) || !Number.isFinite(e.lng)) continue;
+        const key = `${e.city.toLowerCase()}|${e.country.toLowerCase()}|${e.lat.toFixed(2)}|${e.lng.toFixed(2)}`;
+        const existing = mapByKey.get(key);
+        if (!existing) {
+          mapByKey.set(key, {
+            city: e.city,
+            country: e.country,
+            lat: e.lat,
+            lng: e.lng,
+            minDate: e.startDate || '',
+            maxDate: e.startDate || ''
+          });
+        } else if (e.startDate) {
+          if (!existing.minDate || e.startDate < existing.minDate) existing.minDate = e.startDate;
+          if (!existing.maxDate || e.startDate > existing.maxDate) existing.maxDate = e.startDate;
+        }
+      }
+      return [...mapByKey.values()].sort((a, b) => a.city.localeCompare(b.city));
     }
 
     function render() {
       populateFilters();
-      const region = document.getElementById('region-filter').value;
+
+      const year = document.getElementById('year-filter').value;
+      const month = document.getElementById('month-filter').value;
       const country = document.getElementById('country-filter').value;
+      const city = document.getElementById('city-filter').value;
       const q = document.getElementById('search-input').value.trim().toLowerCase();
 
       const filtered = entries.filter(e => {
-        if (region && (e.region || 'Other') !== region) return false;
+        if (year && getYear(e) !== year) return false;
+        if (month && getMonth(e) !== month) return false;
         if (country && e.country !== country) return false;
+        if (city && e.city !== city) return false;
         if (q) {
-          const hay = `${e.city} ${e.country} ${e.startDate} ${e.region}`.toLowerCase();
+          const hay = `${e.city} ${e.country} ${e.startDate}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       });
 
-      const uniqueCountries = new Set(filtered.map(e => e.country).filter(Boolean));
-      const dates = filtered.map(e => e.startDate).filter(Boolean).sort();
+      const uniqueLocations = deduplicateLocations(filtered);
+      const uniqueCountries = new Set(uniqueLocations.map(l => l.country));
+      const allDates = filtered.map(e => e.startDate).filter(Boolean).sort();
+
       document.getElementById('stat-countries').textContent = String(uniqueCountries.size);
-      document.getElementById('stat-entries').textContent = String(filtered.length);
-      document.getElementById('stat-dates').textContent = dates.length
-        ? `${dates[0]} → ${dates[dates.length - 1]}`
+      document.getElementById('stat-locations').textContent = String(uniqueLocations.length);
+      document.getElementById('stat-dates').textContent = allDates.length
+        ? `${allDates[0]} → ${allDates[allDates.length - 1]}`
         : '—';
 
       const tbody = document.getElementById('log-tbody');
-      tbody.innerHTML = filtered.slice(0, 500).map(e => `
-        <tr data-lat="${e.lat}" data-lng="${e.lng}" style="cursor:pointer">
-          <td>${escapeHtml(e.city)}</td>
-          <td>${escapeHtml(e.country)} <span class="badge">${escapeHtml(e.region || 'Other')}</span></td>
-          <td>${escapeHtml(e.startDate || '—')}</td>
-        </tr>
-      `).join('');
+      tbody.innerHTML = uniqueLocations.map(loc => {
+        const span = loc.minDate === loc.maxDate ? (loc.minDate || '—') : `${loc.minDate} → ${loc.maxDate}`;
+        return `
+          <tr data-lat="${loc.lat}" data-lng="${loc.lng}" style="cursor:pointer">
+            <td>${escapeHtml(loc.city)}</td>
+            <td>${escapeHtml(loc.country)}</td>
+            <td>${escapeHtml(span)}</td>
+          </tr>
+        `;
+      }).join('');
 
       markersLayer.clearLayers();
-      const valid = filtered.filter(e => Number.isFinite(e.lat) && Number.isFinite(e.lng));
-      const step = valid.length > 2500 ? Math.ceil(valid.length / 2500) : 1;
-      for (let i = 0; i < valid.length; i += step) {
-        const e = valid[i];
-        const color = REGION_COLORS[e.region] || REGION_COLORS.Other;
-        L.circleMarker([e.lat, e.lng], {
-          radius: 4,
-          color,
-          fillColor: color,
-          fillOpacity: 0.8,
+      for (const loc of uniqueLocations) {
+        L.circleMarker([loc.lat, loc.lng], {
+          radius: 5,
+          color: PIN_COLOR,
+          fillColor: PIN_COLOR,
+          fillOpacity: 0.85,
           weight: 1
-        }).bindPopup(`<strong>${escapeHtml(e.city)}</strong>, ${escapeHtml(e.country)}<br/>${escapeHtml(e.startDate || '')}`)
+        }).bindPopup(`<strong>${escapeHtml(loc.city)}</strong>, ${escapeHtml(loc.country)}`)
           .addTo(markersLayer);
       }
 
-      if (valid.length > 0 && valid.length <= 2000) {
-        const bounds = L.latLngBounds(valid.map(e => [e.lat, e.lng]));
+      if (uniqueLocations.length > 0 && uniqueLocations.length <= 2000) {
+        const bounds = L.latLngBounds(uniqueLocations.map(l => [l.lat, l.lng]));
         map.fitBounds(bounds.pad(0.1));
       }
     }
@@ -508,8 +493,10 @@
     document.getElementById('layer-map').addEventListener('click', () => setLayer('map'));
     document.getElementById('layer-sat').addEventListener('click', () => setLayer('sat'));
     document.getElementById('layer-grid').addEventListener('click', () => setLayer('grid'));
-    document.getElementById('region-filter').addEventListener('change', render);
-    document.getElementById('country-filter').addEventListener('change', render);
+
+    for (const id of ['year-filter', 'month-filter', 'country-filter', 'city-filter']) {
+      document.getElementById(id).addEventListener('change', render);
+    }
     document.getElementById('search-input').addEventListener('input', render);
 
     document.getElementById('log-tbody').addEventListener('click', (ev) => {
@@ -542,7 +529,6 @@
         id: `manual-${Date.now()}`,
         city: String(fd.get('city')).trim(),
         country: String(fd.get('country')).trim(),
-        region: inferRegion(fd.get('country'), fd.get('region')),
         startDate: String(fd.get('startDate')),
         endDate: String(fd.get('startDate')),
         lat,
@@ -574,7 +560,7 @@
         entries = parsed;
         saveEntries();
         render();
-        setStatus(`Imported ${parsed.length} CSV rows (${skipped} skipped).`);
+        setStatus(`Imported ${parsed.length} rows (${skipped} skipped).`);
       }
       fileInput.value = '';
     });
@@ -584,10 +570,10 @@
     });
 
     document.getElementById('export-csv-btn').addEventListener('click', () => {
-      const header = 'Date,Month,Year,latitude,longitude,City,Country,Region';
+      const header = 'Date,Month,Year,latitude,longitude,City,Country';
       const lines = entries.map(e => {
         const [y = '', m = ''] = (e.startDate || '').split('-');
-        return [e.startDate, m, y, e.lat, e.lng, e.city, e.country, e.region || 'Other']
+        return [e.startDate, m, y, e.lat, e.lng, e.city, e.country]
           .map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
       });
       downloadFile('travels-forever.csv', [header, ...lines].join('\n'), 'text/csv');
