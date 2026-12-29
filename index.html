@@ -195,7 +195,8 @@
   <script>
     const STORAGE_KEY = 'travels_forever_atlas_entries_v1';
     const PIN_COLOR = '#38bdf8';
-    const WATER_WORDS = /\b(river|sea|ocean|channel|canal|lake|bay|harbor|harbour|strait|reservoir|pond|kayal|gracht|ij|amstel|thames|seine|rhine)\b/i;
+
+    const WATER_WORDS = /\b(river|sea|ocean|channel|canal|lake|bay|harbor|harbour|strait|reservoir|pond|kayal|gracht|khlong|klong|selat|thale|pantai|sound|fjord|lagoon|ij|amstel|thames|seine|rhine)\b/i;
 
     const COUNTRY_ALIASES = {
       'uk': 'United Kingdom',
@@ -206,11 +207,12 @@
       'wales': 'United Kingdom',
       'usa': 'United States',
       'u.s.a.': 'United States',
-      'united states of america': 'United States'
+      'united states of america': 'United States',
+      'new zealand': 'New Zealand'
     };
 
     const KNOWN_COUNTRIES = new Set([
-      'Australia', 'Austria', 'Belgium', 'Bhutan', 'Brazil', 'Cambodia', 'Canada',
+      'Australia', 'Austria', 'Bangladesh', 'Belgium', 'Bhutan', 'Brazil', 'Cambodia', 'Canada',
       'China', 'Croatia', 'Czechia', 'Denmark', 'Egypt', 'Finland', 'France',
       'Germany', 'Greece', 'Hungary', 'Iceland', 'India', 'Indonesia', 'Ireland',
       'Italy', 'Japan', 'Laos', 'Malaysia', 'Maldives', 'Monaco', 'Myanmar',
@@ -220,11 +222,27 @@
       'United Kingdom', 'United States', 'Vietnam'
     ]);
 
+    function isWaterLabel(value) {
+      return WATER_WORDS.test(String(value || '').trim());
+    }
+
+    function isWaterEntry(entry) {
+      return isWaterLabel(entry.country) || isWaterLabel(entry.city);
+    }
+
     function canonicalCountry(raw) {
       const cleaned = String(raw || '').trim();
-      if (!cleaned) return '';
-      const mapped = COUNTRY_ALIASES[cleaned.toLowerCase()] || cleaned;
-      return KNOWN_COUNTRIES.has(mapped) ? mapped : mapped;
+      if (!cleaned || /^unknown\b/i.test(cleaned)) return '';
+      if (isWaterLabel(cleaned)) return '';
+
+      const lower = cleaned.toLowerCase();
+      if (COUNTRY_ALIASES[lower]) return COUNTRY_ALIASES[lower];
+
+      const titleCased = cleaned
+        .toLowerCase()
+        .replace(/\b\w+/g, (w) => (w === 'and' || w === 'of' ? w : w[0].toUpperCase() + w.slice(1)));
+
+      return KNOWN_COUNTRIES.has(titleCased) ? titleCased : '';
     }
 
     function entryDate(e) {
@@ -270,10 +288,6 @@
         document.getElementById('layer-map').classList.add('active');
       }
       activeLayer.addTo(map);
-    }
-
-    function isWaterLabel(value) {
-      return WATER_WORDS.test(String(value || '').trim());
     }
 
     function normalizeHeader(h) {
@@ -401,7 +415,7 @@
 
     function populateFilters() {
       const hideWaters = document.getElementById('hide-waters').checked;
-      const basePool = hideWaters ? entries.filter(e => !isWaterLabel(e.country) && !isWaterLabel(e.city)) : entries;
+      const basePool = hideWaters ? entries.filter(e => !isWaterEntry(e)) : entries;
 
       const yearSel = document.getElementById('year-filter');
       const countrySel = document.getElementById('country-filter');
@@ -412,7 +426,7 @@
       const curCity = citySel.value;
 
       const years = [...new Set(basePool.map(getYear).filter(Boolean))].sort().reverse();
-      const countries = [...new Set(basePool.map(e => canonicalCountry(e.country)).filter(c => c && c !== 'Unknown Country'))].sort();
+      const countries = [...new Set(basePool.map(e => canonicalCountry(e.country)).filter(Boolean))].sort();
       const cityPool = curCountry
         ? basePool.filter(e => canonicalCountry(e.country) === curCountry)
         : basePool;
@@ -469,7 +483,7 @@
       const q = document.getElementById('search-input').value.trim().toLowerCase();
 
       const filtered = entries.filter(e => {
-        if (hideWaters && (isWaterLabel(e.country) || isWaterLabel(e.city))) return false;
+        if (hideWaters && isWaterEntry(e)) return false;
         if (year && getYear(e) !== year) return false;
         if (month && getMonth(e) !== month) return false;
         if (country && canonicalCountry(e.country) !== country) return false;
@@ -522,7 +536,6 @@
       document.getElementById('status-bar').textContent = msg;
     }
 
-    // Clear all entries (first button in toolbar)
     document.getElementById('clear-all-btn').addEventListener('click', () => {
       const count = entries.length;
       if (count === 0) return;
@@ -580,7 +593,7 @@
       e.preventDefault();
       const fd = new FormData(e.target);
       const city = String(fd.get('city') || '').trim();
-      const country = canonicalCountry(String(fd.get('country') || '').trim());
+      const country = canonicalCountry(String(fd.get('country') || '').trim()) || String(fd.get('country') || '').trim();
       const startDate = String(fd.get('startDate') || '').trim();
 
       const rawLat = String(fd.get('lat') || '').trim();
