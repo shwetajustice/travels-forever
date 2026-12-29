@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
   <title>Travels Forever Atlas</title>
   <link
     rel="stylesheet"
@@ -32,6 +33,7 @@
       overflow: hidden;
     }
     header {
+      position: relative;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -39,7 +41,8 @@
       padding: 10px 14px;
       background: var(--panel);
       border-bottom: 1px solid var(--border);
-      z-index: 600;
+      z-index: 1000;
+      pointer-events: auto;
     }
     .brand h1 { margin: 0; font-size: 16px; }
     .brand p { margin: 2px 0 0; font-size: 11px; color: var(--muted); }
@@ -77,13 +80,15 @@
       flex: 1;
       position: relative;
       min-height: 0;
+      z-index: 1;
     }
     #map { width: 100%; height: 100%; background: #0f172a; }
     .hud {
       position: fixed;
       left: 14px;
       bottom: 14px;
-      z-index: 500;
+      z-index: 1000;
+      pointer-events: auto;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -343,4 +348,208 @@
     function getMonth(e) { return (e.startDate || '').slice(5, 7); }
 
     function populateFilters() {
-      const hideWaters = document.getElementById
+      const hideWaters = document.getElementById('hide-waters').checked;
+      const basePool = hideWaters ? entries.filter(e => !isWaterLabel(e.country)) : entries;
+
+      const yearSel = document.getElementById('year-filter');
+      const countrySel = document.getElementById('country-filter');
+      const citySel = document.getElementById('city-filter');
+
+      const curYear = yearSel.value;
+      const curCountry = countrySel.value;
+      const curCity = citySel.value;
+
+      const years = [...new Set(basePool.map(getYear).filter(Boolean))].sort().reverse();
+      const countries = [...new Set(basePool.map(e => e.country).filter(Boolean))].sort();
+      const cityPool = curCountry ? basePool.filter(e => e.country === curCountry) : basePool;
+      const cities = [...new Set(cityPool.map(e => e.city).filter(Boolean))].sort();
+
+      yearSel.innerHTML = '<option value="">All Years</option>' + years.map(y => `<option value="${y}">${y}</option>`).join('');
+      countrySel.innerHTML = '<option value="">All Countries</option>' + countries.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      citySel.innerHTML = '<option value="">All Cities</option>' + cities.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+      if (years.includes(curYear)) yearSel.value = curYear;
+      if (countries.includes(curCountry)) countrySel.value = curCountry;
+      if (cities.includes(curCity)) citySel.value = curCity;
+    }
+
+    function deduplicateLocations(rows) {
+      const mapByKey = new Map();
+      for (const e of rows) {
+        if (!Number.isFinite(e.lat) || !Number.isFinite(e.lng)) continue;
+        const key = `${e.city.trim().toLowerCase()}|${e.country.trim().toLowerCase()}`;
+        const existing = mapByKey.get(key);
+        if (!existing) {
+          mapByKey.set(key, {
+            city: e.city,
+            country: e.country,
+            lat: e.lat,
+            lng: e.lng,
+            minDate: e.startDate || '',
+            maxDate: e.startDate || ''
+          });
+        } else if (e.startDate) {
+          if (!existing.minDate || e.startDate < existing.minDate) existing.minDate = e.startDate;
+          if (!existing.maxDate || e.startDate > existing.maxDate) existing.maxDate = e.startDate;
+        }
+      }
+      return [...mapByKey.values()].sort((a, b) => a.city.localeCompare(b.city));
+    }
+
+    function render(shouldFitBounds = false) {
+      populateFilters();
+
+      const hideWaters = document.getElementById('hide-waters').checked;
+      const year = document.getElementById('year-filter').value;
+      const month = document.getElementById('month-filter').value;
+      const country = document.getElementById('country-filter').value;
+      const city = document.getElementById('city-filter').value;
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+
+      const filtered = entries.filter(e => {
+        if (hideWaters && isWaterLabel(e.country)) return false;
+        if (year && getYear(e) !== year) return false;
+        if (month && getMonth(e) !== month) return false;
+        if (country && e.country !== country) return false;
+        if (city && e.city !== city) return false;
+        if (q) {
+          const hay = `${e.city} ${e.country} ${e.startDate}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const uniqueLocations = deduplicateLocations(filtered);
+      const uniqueCountries = new Set(uniqueLocations.map(l => l.country));
+      const allDates = filtered.map(e => e.startDate).filter(Boolean).sort();
+
+      document.getElementById('stat-locations').textContent = String(uniqueLocations.length);
+      document.getElementById('stat-countries').textContent = String(uniqueCountries.size);
+      document.getElementById('stat-dates').textContent = allDates.length
+        ? `${allDates[0]} → ${allDates[allDates.length - 1]}`
+        : '—';
+
+      markersLayer.clearLayers();
+      for (const loc of uniqueLocations) {
+        const span = loc.minDate === loc.maxDate ? (loc.minDate || '') : `${loc.minDate} → ${loc.maxDate}`;
+        L.circleMarker([loc.lat, loc.lng], {
+          radius: 5,
+          color: PIN_COLOR,
+          fillColor: PIN_COLOR,
+          fillOpacity: 0.85,
+          weight: 1
+        }).bindPopup(`<strong>${escapeHtml(loc.city)}</strong>, ${escapeHtml(loc.country)}<br/>${escapeHtml(span)}`)
+          .addTo(markersLayer);
+      }
+
+      if (shouldFitBounds && uniqueLocations.length > 0 && uniqueLocations.length <= 2000) {
+        const bounds = L.latLngBounds(uniqueLocations.map(l => [l.lat, l.lng]));
+        map.fitBounds(bounds.pad(0.1));
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function setStatus(msg) {
+      document.getElementById('status-bar').textContent = msg;
+    }
+
+    document.getElementById('layer-map').addEventListener('click', () => setLayer('map'));
+    document.getElementById('layer-sat').addEventListener('click', () => setLayer('sat'));
+    document.getElementById('layer-grid').addEventListener('click', () => setLayer('grid'));
+
+    for (const id of ['year-filter', 'month-filter', 'country-filter', 'city-filter', 'hide-waters']) {
+      document.getElementById(id).addEventListener('change', () => render(false));
+    }
+    document.getElementById('search-input').addEventListener('input', () => render(false));
+
+    document.getElementById('reset-filters-btn').addEventListener('click', () => {
+      for (const id of ['year-filter', 'month-filter', 'country-filter', 'city-filter']) {
+        document.getElementById(id).value = '';
+      }
+      document.getElementById('search-input').value = '';
+      render(false);
+      setStatus('Filters cleared.');
+    });
+
+    const addDialog = document.getElementById('add-dialog');
+    document.getElementById('add-btn').addEventListener('click', () => addDialog.showModal());
+    document.getElementById('cancel-add-btn').addEventListener('click', () => addDialog.close());
+    document.getElementById('add-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const lat = Number(fd.get('lat'));
+      const lng = Number(fd.get('lng'));
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      entries.unshift({
+        id: `manual-${Date.now()}`,
+        city: String(fd.get('city')).trim(),
+        country: String(fd.get('country')).trim(),
+        startDate: String(fd.get('startDate')),
+        endDate: String(fd.get('startDate')),
+        lat,
+        lng
+      });
+      saveEntries();
+      addDialog.close();
+      e.target.reset();
+      render(false);
+      setStatus('Added manual entry.');
+    });
+
+    const fileInput = document.getElementById('file-input');
+    document.getElementById('import-btn').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      if (file.name.toLowerCase().endsWith('.json') || text.trim().startsWith('[')) {
+        const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) {
+          entries = parsed.filter(e => Number.isFinite(Number(e.lat)) && Number.isFinite(Number(e.lng)));
+          saveEntries();
+          render(true);
+          setStatus(`Imported ${entries.length} JSON entries.`);
+        }
+      } else {
+        const { entries: parsed, skipped } = parseCsvText(text);
+        entries = parsed;
+        saveEntries();
+        render(true);
+        setStatus(`Imported ${parsed.length} rows (${skipped} skipped).`);
+      }
+      fileInput.value = '';
+    });
+
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      downloadFile('travels-forever.json', JSON.stringify(entries, null, 2), 'application/json');
+    });
+
+    document.getElementById('export-csv-btn').addEventListener('click', () => {
+      const header = 'Date,Month,Year,latitude,longitude,City,Country';
+      const lines = entries.map(e => {
+        const [y = '', m = ''] = (e.startDate || '').split('-');
+        return [e.startDate, m, y, e.lat, e.lng, e.city, e.country]
+          .map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
+      });
+      downloadFile('travels-forever.csv', [header, ...lines].join('\n'), 'text/csv');
+    });
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    render(false);
+  </script>
+</body>
+</html>
