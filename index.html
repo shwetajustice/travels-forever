@@ -204,7 +204,13 @@
     const PIN_COLOR = '#38bdf8';
 
     const map = L.map('map', { worldCopyJump: true }).setView([20, 10], 2);
-    const baseLayer = L.tileLayer(
+const baseLayer = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+  {
+    attribution: 'Tiles &copy; Esri',
+    maxZoom: 19
+  }
+);
     const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       attribution: 'Tiles &copy; Esri',
       maxZoom: 19
